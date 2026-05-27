@@ -1,0 +1,25 @@
+### significado de cada Byte que é recebido pelo sensor
+# byte [0] - Start bit
+# byte [1] - Command
+# byte [2] - Gas concentration high bit
+# byte [3] - Gas concentration low bit
+# byte [4] - Gas type
+# byte [5] - Decimal places
+# byte [6] - Temperature value High
+# byte [7] - Temperature value lower
+# byte [8] - Check value
+from machine import I2C,Pin
+from time import sleep
+i2c = I2C(0, scl=Pin(22), sda=Pin(21), freq=100000)
+addr = 0x74 # endereço do sensor
+bus= bytearray(9)
+cmd_iniciative= bytes([0xFF, 0x01, 0x78, 0x03, 0x00, 0x00, 0x00, 0x00, 0x84])
+# ↑↑↑ comando segundo wiki da DFRobot para que mude o modo de receber os dados para o modo 
+#de transmição ativo de dados ↑↑↑
+devices = i2c.scan()
+if devices:
+    print("Dispositivos I2C encontrados:")
+    for d in devices:
+        print(hex(d))
+else:
+    print("Nenhum dispositivo encontrado")
