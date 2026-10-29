@@ -1,55 +1,112 @@
+
 from PIL import Image
 
-# Caminho completo do arquivo PNG
-caminho_imagem = r"C:\Users\gabri\Desktop\ESP32\display\chatthermometer.png"
+# Caminho da imagem original
+    #caminho notebook
+caminho_imagem = r"C:\Users\Projeto CEP\OneDrive\Área de Trabalho\H2\CPP\Platformio\build\display\chatthermometer.png"    
+    #caminho DeskTop       
+#caminho_imagem = r"C:\Users\gabri\Desktop\ESP32\display\chatthermometer.png"
 
-# Caminho completo do arquivo RGB565 que será criado
-caminho_saida = r"C:\Users\gabri\Desktop\ESP32\display\chat 2thermometer.rgb"
+# Arquivo RGB565
+    #caminho notebook
+caminho_saida = r"C:\Users\Projeto CEP\OneDrive\Área de Trabalho\H2\CPP\Platformio\build\display\chat 2thermometer.rgb"
+    #caminho DeskTop    
+#caminho_saida = r"C:\Users\gabri\Desktop\ESP32\display\chat 2thermometer.rgb"
 
-# Abre a imagem indicada pelo caminho
-imagem = Image.open(caminho_imagem)
+# Arquivo da máscara
+    #caminho notebook
+caminho_mascara = r"C:\Users\Projeto CEP\OneDrive\Área de Trabalho\H2\CPP\Platformio\build\display\chat 2thermometer.mask"
+    #caminho DeskTop       
+#caminho_mascara = r"C:\Users\gabri\Desktop\ESP32\display\chat 2thermometer.mask"
 
-###
+# Imagens de verificação
+    #caminho notebook
+caminho_verificacao = r"C:\Users\Projeto CEP\OneDrive\Área de Trabalho\H2\CPP\Platformio\build\display\verificacao.png"
+caminho_verificacao_mask = r"C:\Users\Projeto CEP\OneDrive\Área de Trabalho\H2\CPP\Platformio\build\display\verificacaomask.png"
+caminho_verificacao_cores = r"C:\Users\Projeto CEP\OneDrive\Área de Trabalho\H2\CPP\Platformio\build\display\verificacao_cores.png"
+    #caminho DeskTop 
+# caminho_verificacao = r"C:\Users\gabri\Desktop\ESP32\display\verificacao.png"
+# caminho_verificacao_mask = r"C:\Users\gabri\Desktop\ESP32\display\verificacaomask.png"
+# caminho_verificacao_cores = r"C:\Users\gabri\Desktop\ESP32\display\verificacao_cores.png"
+
+
+# 1. Abre e redimensiona a imagem
+imagem = Image.open(caminho_imagem).convert("RGBA")
+
 print("Modo original:", imagem.mode)
 print("Pixel do canto:", imagem.getpixel((0, 0)))
 print("Pixel central:", imagem.getpixel((400, 400)))
-###
 
-# Define as dimensões
 imagem = imagem.resize((48, 48), Image.Resampling.LANCZOS)
 
-# Converte a imagem para RGB
-###imagem = imagem.convert("RGB")
 
-# fundo = Image.new("RGBA", imagem.size, (255, 255, 255, 255))
-# imagem = Image.alpha_composite(fundo, imagem)
-# imagem = imagem.convert("RGB")
+# 2. Extrai a máscara da transparência original
+mascara = imagem.getchannel("A")
 
-# Cria uma versão vermelha, preservando a transparência original
-alfa = imagem.getchannel("A")
+# Salva a máscara como arquivo binário
+with open(caminho_mascara, "wb") as arquivo:
+    arquivo.write(mascara.tobytes())
 
-imagem_vermelha = Image.new(
+
+# 3. Gera a imagem visual da máscara
+# Branco = objeto; preto = fundo; cinza = bordas suavizadas
+imagem_mask = mascara.convert("L")
+imagem_mask.save(caminho_verificacao_mask)
+
+
+# 4. Cria o termômetro vermelho sobre fundo ciano
+objeto_vermelho = Image.new(
     "RGBA",
     imagem.size,
     (255, 0, 0, 255)
 )
+objeto_vermelho.putalpha(mascara)
 
-imagem_vermelha.putalpha(alfa)
-imagem = imagem_vermelha
-
-# Mantém o fundo branco neste teste
-fundo = Image.new(
+fundo_ciano = Image.new(
     "RGBA",
     imagem.size,
     (0, 255, 255, 255)
 )
 
-imagem = Image.alpha_composite(fundo, imagem)
-imagem = imagem.convert("RGB")
+imagem_verificacao = Image.alpha_composite(
+    fundo_ciano,
+    objeto_vermelho
+)
 
-# Grava os pixels no formato RGB565
+imagem_verificacao.save(caminho_verificacao)
+
+
+# 5. Simula a aplicação da máscara com outras cores
+# Exemplo: objeto verde sobre fundo preto
+cor_objeto = (0, 255, 0)
+cor_fundo = (0, 0, 0)
+
+objeto_teste = Image.new(
+    "RGBA",
+    imagem.size,
+    (*cor_objeto, 255)
+)
+objeto_teste.putalpha(mascara)
+
+fundo_teste = Image.new(
+    "RGBA",
+    imagem.size,
+    (*cor_fundo, 255)
+)
+
+imagem_cores = Image.alpha_composite(
+    fundo_teste,
+    objeto_teste
+)
+
+imagem_cores.save(caminho_verificacao_cores)
+
+
+# 6. Converte a imagem de teste vermelho/ciano para RGB565
+imagem_rgb = imagem_verificacao.convert("RGB")
+
 with open(caminho_saida, "wb") as arquivo:
-    for r, g, b in imagem.getdata():
+    for r, g, b in imagem_rgb.getdata():
         pixel = ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3)
 
         arquivo.write(bytes([
@@ -57,8 +114,13 @@ with open(caminho_saida, "wb") as arquivo:
             pixel & 0xFF
         ]))
 
-imagem.save(r"C:\Users\gabri\Desktop\ESP32\display\verificacao.png")
-print(imagem.size, imagem.mode)
 
+# 7. Mostra os resultados
+print()
+print("Dimensões:", imagem.size)
+print("RGB565:", caminho_saida)
+print("Máscara binária:", caminho_mascara)
+print("Máscara visual:", caminho_verificacao_mask)
+print("Imagem vermelho/ciano:", caminho_verificacao)
+print("Simulação verde/preto:", caminho_verificacao_cores)
 print("Conversão concluída!")
-print("Arquivo criado em:", caminho_saida)
