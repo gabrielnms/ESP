@@ -315,4 +315,72 @@ class ST7789:
 
                 self.write_data(dados)
 
+    def draw_icon(self, mask_path, x, y, width, height,
+                  color_objeto, color_fundo):
 
+        # Separa os canais RGB565 da cor do objeto
+        fg_r = (color_objeto >> 11) & 0x1F
+        fg_g = (color_objeto >> 5) & 0x3F
+        fg_b = color_objeto & 0x1F
+
+        # Separa os canais RGB565 da cor do fundo
+        bg_r = (color_fundo >> 11) & 0x1F
+        bg_g = (color_fundo >> 5) & 0x3F
+        bg_b = color_fundo & 0x1F
+
+        # Define a região onde o ícone será desenhado
+        self.set_window(
+            x, y,
+            x + width - 1,
+            y + height - 1
+        )
+
+        # Abre o arquivo da máscara
+        with open(mask_path, "rb") as arquivo:
+
+            pixels_restantes = width * height
+            tamanho_bloco = x*y #tamanho da imagem ai fica 2304
+
+            while pixels_restantes > 0:
+
+                quantidade = min(
+                    tamanho_bloco,
+                    pixels_restantes
+                )
+
+                mascara = arquivo.read(quantidade)
+
+                if len(mascara) != quantidade:
+                    raise ValueError("Arquivo de máscara incompleto")
+
+                # Buffer RGB565 para os pixels deste bloco
+                buf = bytearray(quantidade * 2)
+
+                for i, alpha in enumerate(mascara):
+
+                    # Mistura as cores conforme o valor da máscara
+                    r = (
+                        fg_r * alpha +
+                        bg_r * (255 - alpha) + 127
+                    ) // 255
+
+                    g = (
+                        fg_g * alpha +
+                        bg_g * (255 - alpha) + 127
+                    ) // 255
+
+                    b = (
+                        fg_b * alpha +
+                        bg_b * (255 - alpha) + 127
+                    ) // 255
+
+                    # Monta o pixel RGB565
+                    pixel = (r << 11) | (g << 5) | b
+
+                    buf[i * 2] = pixel >> 8
+                    buf[i * 2 + 1] = pixel & 0xFF
+
+                # Envia o bloco para o display
+                self.write_data(buf)
+                # Atualiza a quantidade de pixels restantes
+                pixels_restantes -= quantidade

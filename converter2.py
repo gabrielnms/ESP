@@ -3,31 +3,54 @@ from PIL import Image
 
 # Caminho da imagem original
     #caminho notebook
-caminho_imagem = r"C:\Users\Projeto CEP\OneDrive\Área de Trabalho\H2\CPP\Platformio\build\display\chatthermometer.png"    
+note_caminho_imagem = r"C:\Users\Projeto CEP\OneDrive\Área de Trabalho\H2\CPP\Platformio\build\display\chatthermometer.png"    
     #caminho DeskTop       
-#caminho_imagem = r"C:\Users\gabri\Desktop\ESP32\display\chatthermometer.png"
+desk_caminho_imagem = r"C:\Users\gabri\Desktop\ESP32\display\chatthermometer.png"
 
 # Arquivo RGB565
     #caminho notebook
-caminho_saida = r"C:\Users\Projeto CEP\OneDrive\Área de Trabalho\H2\CPP\Platformio\build\display\chat 2thermometer.rgb"
+note_caminho_saida = r"C:\Users\Projeto CEP\OneDrive\Área de Trabalho\H2\CPP\Platformio\build\display\chat 2thermometer.rgb"
     #caminho DeskTop    
-#caminho_saida = r"C:\Users\gabri\Desktop\ESP32\display\chat 2thermometer.rgb"
+desk_caminho_saida = r"C:\Users\gabri\Desktop\ESP32\display\chat 2thermometer.rgb"
 
 # Arquivo da máscara
     #caminho notebook
-caminho_mascara = r"C:\Users\Projeto CEP\OneDrive\Área de Trabalho\H2\CPP\Platformio\build\display\chat 2thermometer.mask"
+note_caminho_mascara = r"C:\Users\Projeto CEP\OneDrive\Área de Trabalho\H2\CPP\Platformio\build\display\chat 2thermometer.mask"
     #caminho DeskTop       
-#caminho_mascara = r"C:\Users\gabri\Desktop\ESP32\display\chat 2thermometer.mask"
+desk_caminho_mascara = r"C:\Users\gabri\Desktop\ESP32\display\chat 2thermometer.mask"
 
 # Imagens de verificação
     #caminho notebook
-caminho_verificacao = r"C:\Users\Projeto CEP\OneDrive\Área de Trabalho\H2\CPP\Platformio\build\display\verificacao.png"
-caminho_verificacao_mask = r"C:\Users\Projeto CEP\OneDrive\Área de Trabalho\H2\CPP\Platformio\build\display\verificacaomask.png"
-caminho_verificacao_cores = r"C:\Users\Projeto CEP\OneDrive\Área de Trabalho\H2\CPP\Platformio\build\display\verificacao_cores.png"
+note_caminho_verificacao = r"C:\Users\Projeto CEP\OneDrive\Área de Trabalho\H2\CPP\Platformio\build\display\verificacao.png"
+note_caminho_verificacao_mask = r"C:\Users\Projeto CEP\OneDrive\Área de Trabalho\H2\CPP\Platformio\build\display\verificacaomask.png"
+note_caminho_verificacao_cores = r"C:\Users\Projeto CEP\OneDrive\Área de Trabalho\H2\CPP\Platformio\build\display\verificacao_cores.png"
     #caminho DeskTop 
-# caminho_verificacao = r"C:\Users\gabri\Desktop\ESP32\display\verificacao.png"
-# caminho_verificacao_mask = r"C:\Users\gabri\Desktop\ESP32\display\verificacaomask.png"
-# caminho_verificacao_cores = r"C:\Users\gabri\Desktop\ESP32\display\verificacao_cores.png"
+desk_caminho_verificacao = r"C:\Users\gabri\Desktop\ESP32\display\verificacao.png"
+desk_caminho_verificacao_mask = r"C:\Users\gabri\Desktop\ESP32\display\verificacaomask.png"
+desk_caminho_verificacao_cores = r"C:\Users\gabri\Desktop\ESP32\display\verificacao_cores.png"
+
+while True:
+    resp = input("(N)otebook ou (D)esktop \n>>>").upper()
+    if resp != "N" and resp != "D":
+        print("opção invalida")
+    else: 
+        break
+
+if resp =="D":
+    caminho_imagem=desk_caminho_imagem
+    caminho_saida= desk_caminho_saida
+    caminho_mascara= desk_caminho_mascara
+    caminho_verificacao= desk_caminho_verificacao
+    caminho_verificacao_mask= desk_caminho_verificacao_mask
+    caminho_verificacao_cores= desk_caminho_verificacao_cores
+else:
+    caminho_imagem= note_caminho_imagem
+    caminho_saida= note_caminho_saida
+    caminho_mascara= note_caminho_mascara
+    caminho_verificacao= note_caminho_verificacao
+    caminho_verificacao_mask= note_caminho_verificacao_mask
+    caminho_verificacao_cores= note_caminho_verificacao_cores
+
 
 
 # 1. Abre e redimensiona a imagem
