@@ -8,8 +8,6 @@ note_caminho_folder= r"C:\Users\Projeto CEP\OneDrive\Área de Trabalho\H2\CPP\Pl
     #caminho no DeskTop       
 desk_caminho_folder = r"C:\Users\gabri\Desktop\ESP32\display"
 
-
-
 while True:
     resp = input("(N)otebook ou (D)esktop \n>>>").upper()
     
@@ -35,14 +33,12 @@ while True:
 
     break
 
-
 caminho_imagem=caminho_completostr
 caminho_saida= caminho_completostr.replace(".png","RGB.rgb")
 caminho_mascara= caminho_completostr.replace(".png","MASK.mask")
 caminho_verificacao= caminho_completostr.replace(".png","verificação.png")
 caminho_verificacao_mask= caminho_completostr.replace(".png","mask.png")
 caminho_verificacao_cores= caminho_completostr.replace(".png","cores.png")
-
 
 # 1. Abre e redimensiona a imagem
 imagem = Image.open(caminho_imagem).convert("RGBA")
