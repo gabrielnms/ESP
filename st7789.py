@@ -244,30 +244,27 @@ class ST7789:
                 if line & (1 << row):
                     self.pixel(x + col, y + row, color)
     
-    def draw_text_buffer(self, txt, x, y, color, bg=WHITE):
-        # Dimensões da imagem completa da frase
+    def draw_text_buffer(self, txt, x, y, color):
+
         width = len(txt) * 6
         height = 7
 
         if width == 0:
             return
 
-        # Converte as duas cores para RGB565 (dois bytes)
+        # Separa os canais da cor RGB565
         fg_hi = color >> 8
         fg_lo = color & 0xFF
 
-        bg_hi = bg >> 8
-        bg_lo = bg & 0xFF
-
-        # Cria o buffer completo e preenche com a cor de fundo
+        # Buffer com os pixels das letras
         buf = bytearray(width * height * 2)
 
-        for i in range(0, len(buf), 2):
-            buf[i] = bg_hi
-            buf[i + 1] = bg_lo
+        # Máscara: indica onde existem pixels das letras
+        mascara = bytearray(width * height)
 
-        # Monta todas as letras dentro do mesmo buffer
+        # Monta a frase inteira no buffer
         for i, char in enumerate(txt):
+
             if char not in FONT:
                 continue
 
@@ -276,26 +273,60 @@ class ST7789:
 
             for col in range(5):
                 for row in range(7):
+
                     if bitmap[col] & (1 << row):
-                        pixel_index = (
-                            (row * width + char_x + col) * 2
-                        )
+
+                        indice = row * width + char_x + col
+
+                        mascara[indice] = 1
+
+                        pixel_index = indice * 2
 
                         buf[pixel_index] = fg_hi
                         buf[pixel_index + 1] = fg_lo
 
-        # Define uma única janela para a frase inteira
-        self.set_window(
-            x, y,
-            x + width - 1,
-            y + height - 1
-        )
+        # Percorre cada linha da frase
+        for row in range(height):
 
-        # Transmite a imagem em blocos de até 512 bytes
-        chunk_size = 512
+            col = 0
 
-        for start in range(0, len(buf), chunk_size):
-            self.write_data(buf[start:start + chunk_size])
+            while col < width:
+
+                indice = row * width + col
+
+                # Ignora os pixels transparentes
+                if mascara[indice] == 0:
+                    col += 1
+                    continue
+
+                # Identifica o início de um trecho com letras
+                inicio = col
+
+                while col < width:
+
+                    indice = row * width + col
+
+                    if mascara[indice] == 0:
+                        break
+
+                    col += 1
+
+                fim = col
+
+                # Calcula os limites do trecho
+                inicio_buf = (row * width + inicio) * 2
+                fim_buf = (row * width + fim) * 2
+
+                # Define a janela somente para os pixels das letras
+                self.set_window(
+                    x + inicio,
+                    y + row,
+                    x + fim - 1,
+                    y + row
+                )
+
+                # Envia os pixels do trecho
+                self.write_data(buf[inicio_buf:fim_buf])
 
     def draw_rgb565(self, path, x, y, width, height):
         with open(path, "rb") as arquivo:

@@ -23,6 +23,11 @@ tft = st7789.ST7789(
 tft.init()
 tft.fill(st7789.BLACK)
 
+
+tft.draw_text_buffer("TESTE",155, 120,st7789.YELLOW)
+
+tft.draw_icon("727790MASK.mask",150,100,48,48,st7789.YELLOW,st7789.BLACK)
+
 while True:
 
     tft.draw_icon(
