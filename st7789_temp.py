@@ -117,82 +117,17 @@ class ST7789:
         self.x_offset = 0
         self.y_offset = 20   # <- valor típico pra esse modelo
 
-        # Controle da janela de escrita e das regiões de texto
-        self._window_active = False
-        self._window_x0 = 0
-        self._window_y0 = 0
-        self._window_width = 0
-        self._window_pixel_pos = 0
-        self._text_regions = []
-        self._rendering_text = False
-
     def write_cmd(self, cmd):
-        self._window_active = False
         self.cs(0)
         self.dc(0)
         self.spi.write(bytearray([cmd]))
         self.cs(1)
-        if cmd == _RAMWR:
-            self._window_active = True
 
     def write_data(self, data):
-        # Guarda os pixels de fundo antes de enviá-los ao display.
-        # Escritas feitas pelo próprio texto não alteram essa referência.
-        if self._window_active and not self._rendering_text:
-            self._capture_text_background(data)
-
         self.cs(0)
         self.dc(1)
         self.spi.write(data)
         self.cs(1)
-
-    def _capture_text_background(self, data):
-        if not self._text_regions:
-            return
-
-        window_width = self._window_width
-        if window_width <= 0:
-            return
-
-        pixel_count = len(data) // 2
-        if pixel_count == 0:
-            return
-
-        source_pixel = 0
-        window_pos = self._window_pixel_pos
-
-        # Trata também blocos que atravessam o fim de uma linha.
-        while source_pixel < pixel_count:
-            row = window_pos // window_width
-            col = window_pos % window_width
-            run = min(pixel_count - source_pixel, window_width - col)
-
-            screen_y = self._window_y0 + row
-            screen_x0 = self._window_x0 + col
-            screen_x1 = screen_x0 + run
-
-            for region in self._text_regions:
-                rx = region['x']
-                ry = region['y']
-                rw = region['width']
-                rh = region['height']
-
-                if ry <= screen_y < ry + rh:
-                    left = max(screen_x0, rx)
-                    right = min(screen_x1, rx + rw)
-
-                    if left < right:
-                        source_offset = (source_pixel + left - screen_x0) * 2
-                        target_offset = ((screen_y - ry) * rw + left - rx) * 2
-                        byte_count = (right - left) * 2
-
-                        region['background'][target_offset:target_offset + byte_count] = \
-                            data[source_offset:source_offset + byte_count]
-
-            source_pixel += run
-            window_pos += run
-
-        self._window_pixel_pos = window_pos
 
     def reset_display(self):
         self.reset(1)
@@ -223,12 +158,6 @@ class ST7789:
         time.sleep_ms(100)
 
     def set_window(self, x0, y0, x1, y1):
-        # Guarda coordenadas lógicas (sem offsets) para a memória de referência.
-        self._window_x0 = x0
-        self._window_y0 = y0
-        self._window_width = x1 - x0 + 1
-        self._window_pixel_pos = 0
-
         x0 += self.x_offset
         x1 += self.x_offset
         y0 += self.y_offset
@@ -291,67 +220,9 @@ class ST7789:
         if rem:
             self.write_data(buf[:rem * 2])
 
-    def register_text_region(self, txt, x, y):
-        """Registra a área do texto antes de desenhar o conteúdo de fundo."""
-        width = len(txt) * 6
-        height = 7
-
-        if width == 0:
-            return
-
-        for region in self._text_regions:
-            if region['x'] == x and region['y'] == y and region['text'] == txt:
-                return
-
-        if x < 0 or y < 0 or x + width > self.width or y + height > self.height:
-            raise ValueError("Região de texto fora dos limites do display")
-
-        # Guarda somente a região do texto, não a tela inteira.
-        background = bytearray(width * height * 2)
-        glyph_mask = bytearray(width * height)
-
-        for i, char in enumerate(txt):
-            if char not in FONT:
-                continue
-            bitmap = FONT[char]
-            char_x = i * 6
-            for col in range(5):
-                for row in range(7):
-                    if bitmap[col] & (1 << row):
-                        glyph_mask[row * width + char_x + col] = 1
-
-        self._text_regions.append({
-            'text': txt,
-            'x': x,
-            'y': y,
-            'width': width,
-            'height': height,
-            'background': background,
-            'mask': glyph_mask
-        })
-
-    def _find_text_region(self, txt, x, y):
-        for region in self._text_regions:
-            if region['text'] == txt and region['x'] == x and region['y'] == y:
-                return region
-        raise ValueError("Registre a região com register_text_region() antes de desenhar o fundo")
-
     def text(self, txt, x, y, color):
-        self.draw_text_buffer(txt, x, y, color)
-
-    def text_off(self, txt, x, y):
-        """Restaura os pixels de fundo guardados para a região do texto."""
-        region = self._find_text_region(txt, x, y)
-        self._rendering_text = True
-        try:
-            self.set_window(
-                x, y,
-                x + region['width'] - 1,
-                y + region['height'] - 1
-            )
-            self.write_data(region['background'])
-        finally:
-            self._rendering_text = False
+        for i, char in enumerate(txt):
+            self.draw_text_buffer(txt, x, y, color)
     
     def pixel(self, x, y, color):
             
@@ -374,35 +245,88 @@ class ST7789:
                     self.pixel(x + col, y + row, color)
     
     def draw_text_buffer(self, txt, x, y, color):
-        region = self._find_text_region(txt, x, y)
-        width = region['width']
-        height = region['height']
 
-        # Começa com os pixels reais do que foi desenhado atrás do texto.
-        buf = bytearray(region['background'])
+        width = len(txt) * 6
+        height = 7
+
+        if width == 0:
+            return
+
+        # Separa os canais da cor RGB565
         fg_hi = color >> 8
         fg_lo = color & 0xFF
-        glyph_mask = region['mask']
 
-        # Coloca a cor somente nos pixels pertencentes às letras.
-        for indice in range(width * height):
-            if glyph_mask[indice]:
-                pixel_index = indice * 2
-                buf[pixel_index] = fg_hi
-                buf[pixel_index + 1] = fg_lo
+        # Buffer com os pixels das letras
+        buf = bytearray(width * height * 2)
 
-        # A região completa é enviada em uma única janela/transmissão.
-        # A flag impede que o texto seja gravado sobre a cópia do fundo.
-        self._rendering_text = True
-        try:
-            self.set_window(
-                x, y,
-                x + width - 1,
-                y + height - 1
-            )
-            self.write_data(buf)
-        finally:
-            self._rendering_text = False
+        # Máscara: indica onde existem pixels das letras
+        mascara = bytearray(width * height)
+
+        # Monta a frase inteira no buffer
+        for i, char in enumerate(txt):
+
+            if char not in FONT:
+                continue
+
+            bitmap = FONT[char]
+            char_x = i * 6
+
+            for col in range(5):
+                for row in range(7):
+
+                    if bitmap[col] & (1 << row):
+
+                        indice = row * width + char_x + col
+
+                        mascara[indice] = 1
+
+                        pixel_index = indice * 2
+
+                        buf[pixel_index] = fg_hi
+                        buf[pixel_index + 1] = fg_lo
+
+        # Percorre cada linha da frase
+        for row in range(height):
+
+            col = 0
+
+            while col < width:
+
+                indice = row * width + col
+
+                # Ignora os pixels transparentes
+                if mascara[indice] == 0:
+                    col += 1
+                    continue
+
+                # Identifica o início de um trecho com letras
+                inicio = col
+
+                while col < width:
+
+                    indice = row * width + col
+
+                    if mascara[indice] == 0:
+                        break
+
+                    col += 1
+
+                fim = col
+
+                # Calcula os limites do trecho
+                inicio_buf = (row * width + inicio) * 2
+                fim_buf = (row * width + fim) * 2
+
+                # Define a janela somente para os pixels das letras
+                self.set_window(
+                    x + inicio,
+                    y + row,
+                    x + fim - 1,
+                    y + row
+                )
+
+                # Envia os pixels do trecho
+                self.write_data(buf[inicio_buf:fim_buf])
 
     def draw_rgb565(self, path, x, y, width, height):
         with open(path, "rb") as arquivo:
