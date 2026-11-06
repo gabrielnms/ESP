@@ -2,12 +2,10 @@ from machine import Pin, SPI
 import st7789
 import time
 #teste para leitura do sensor feita com minha propria logica
-# import dht
+import dht
 
-# sensor = dht.DHT11(Pin(15))  # GPIO 4 = pino S do módulo
-# sensor.measure()
-# temperatura = sensor.temperature()  # °C
-# umidade = sensor.humidity()         # %
+sensor = dht.DHT11(Pin(15))  # GPIO 4 = pino S do módulo
+
 
 spi = SPI(
     2,
@@ -29,16 +27,18 @@ tft = st7789.ST7789(
 
 tft.init()
 # Registra a região antes de desenhar o fundo
-tft.register_text_region("TESTE", 155, 120)
+# tft.register_text_region("TESTE", 155, 120)
 ####
 tft.fill(st7789.ORANGE)
-
+sensor.measure()
+temperatura = sensor.temperature()  # °C
+umidade = sensor.humidity()         # %
 #aqui eu vou tentar a leitura
-# temperatura=str(temperatura)
-# umidade=str(umidade)
+temperatura=str(temperatura)
+umidade=str(umidade)
 
-# tft.draw_text_buffer(temperatura,30, 30,st7789.YELLOW)
-# tft.draw_text_buffer(umidade,30, 70,st7789.YELLOW)
+tft.text("TEMP: " + temperatura, 10, 30, st7789.BLACK)
+tft.text("UMID: " + umidade, 10, 60, st7789.BLACK)
 #aqui termino o que implementei
 
 
