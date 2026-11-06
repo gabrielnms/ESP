@@ -31,7 +31,7 @@ tft.init()
 # Registra a região antes de desenhar o fundo
 tft.register_text_region("TESTE", 155, 120)
 ####
-tft.fill(st7789.BLACK)
+tft.fill(st7789.ORANGE)
 
 #aqui eu vou tentar a leitura
 # temperatura=str(temperatura)
@@ -42,7 +42,7 @@ tft.fill(st7789.BLACK)
 #aqui termino o que implementei
 
 
-tft.draw_icon("chat 2thermometer.mask",150,100,48,48,st7789.YELLOW,st7789.BLACK)
+tft.draw_icon("chat 2thermometer.mask",150,100,48,48,st7789.BLUE,st7789.ORANGE)
 #tft.draw_text_buffer("TESTE",155, 120,st7789.YELLOW)
 while True:
 
@@ -50,8 +50,8 @@ while True:
         "727790MASK.mask",
         90, 100,
         48, 48,
-        st7789.YELLOW,
-        st7789.BLACK
+        st7789.GREEN,
+        st7789.ORANGE
     )
  # Região superior
     tft.text("HELLO", 5, 5, st7789.BLUE)
@@ -98,8 +98,8 @@ while True:
         "727790MASK.mask",
         90, 100,
         48, 48,
-        st7789.RED,
-        st7789.BLACK
+        st7789.BLACK,
+        st7789.ORANGE
     )
  # Região superior
     tft.text("HELLO", 5, 5, st7789.YELLOW)

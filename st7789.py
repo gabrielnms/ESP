@@ -79,16 +79,16 @@ FONT = {
     "z": [0x44, 0x64, 0x54, 0x4C, 0x44],
 
     # Números
-    "0": [0x3E, 0x45, 0x49, 0x51, 0x3E],
-    "1": [0x00, 0x21, 0x7F, 0x01, 0x00],
-    "2": [0x23, 0x45, 0x49, 0x51, 0x21],
-    "3": [0x42, 0x41, 0x51, 0x69, 0x46],
-    "4": [0x0C, 0x14, 0x24, 0x7F, 0x04],
-    "5": [0x72, 0x51, 0x51, 0x51, 0x4E],
-    "6": [0x1E, 0x29, 0x49, 0x49, 0x06],
-    "7": [0x40, 0x47, 0x48, 0x50, 0x60],
+    "0": [0x3E, 0x51, 0x49, 0x45, 0x3E],
+    "1": [0x00, 0x42, 0x7F, 0x40, 0x00],
+    "2": [0x62, 0x51, 0x49, 0x45, 0x42],
+    "3": [0x21, 0x41, 0x45, 0x4B, 0x31],
+    "4": [0x18, 0x14, 0x12, 0x7F, 0x10],
+    "5": [0x27, 0x45, 0x45, 0x45, 0x39],
+    "6": [0x3C, 0x4A, 0x49, 0x49, 0x30],
+    "7": [0x01, 0x71, 0x09, 0x05, 0x03],
     "8": [0x36, 0x49, 0x49, 0x49, 0x36],
-    "9": [0x30, 0x49, 0x49, 0x4A, 0x3C],
+    "9": [0x06, 0x49, 0x49, 0x29, 0x1E],
 
     # Espaço e símbolos
     " ": [0x00, 0x00, 0x00, 0x00, 0x00],
@@ -125,6 +125,7 @@ class ST7789:
         self._window_pixel_pos = 0
         self._text_regions = []
         self._rendering_text = False
+        self._fill_color = BLACK  # Última cor usada em fill()
 
     def write_cmd(self, cmd):
         self._window_active = False
@@ -249,6 +250,7 @@ class ST7789:
         self.write_cmd(_RAMWR)
     
     def fill(self, color):
+        self._fill_color = color
         self.set_window(0, 0, self.width - 1, self.height - 1)
 
         hi = color >> 8
@@ -306,8 +308,15 @@ class ST7789:
         if x < 0 or y < 0 or x + width > self.width or y + height > self.height:
             raise ValueError("Região de texto fora dos limites do display")
 
-        # Guarda somente a região do texto, não a tela inteira.
+        # Inicializa o fundo da frase com a última cor usada em fill().
+        # Desenhos posteriores nessa região ainda podem ser capturados.
         background = bytearray(width * height * 2)
+        bg_hi = self._fill_color >> 8
+        bg_lo = self._fill_color & 0xFF
+        for i in range(0, len(background), 2):
+            background[i] = bg_hi
+            background[i + 1] = bg_lo
+
         glyph_mask = bytearray(width * height)
 
         for i, char in enumerate(txt):
