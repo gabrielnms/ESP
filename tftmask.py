@@ -4,8 +4,11 @@ import time
 #teste para leitura do sensor feita com minha propria logica
 import dht
 
-sensor = dht.DHT11(Pin(15))  # GPIO 4 = pino S do módulo
+sensor = dht.DHT11(Pin(15))  # GPIO 15 = pino S do módulo
+temperatura = "--.-"
+umidade = "--.-"
 
+ultimo_dht = time.ticks_ms() - 2000
 
 spi = SPI(
     2,
@@ -30,21 +33,30 @@ tft.init()
 # tft.register_text_region("TESTE", 155, 120)
 ####
 tft.fill(st7789.ORANGE)
-sensor.measure()
-temperatura = sensor.temperature()  # °C
-umidade = sensor.humidity()         # %
-#aqui eu vou tentar a leitura
-temperatura=str(temperatura)
-umidade=str(umidade)
+# sensor.measure()
+# temperatura = "{:.1f}".format(sensor.temperature())  # °C
+# umidade = "{:.1f}".format(sensor.humidity())  # %
+# #aqui eu vou tentar a leitura
+# temperatura=str(temperatura)
+# umidade=str(umidade)
 
-tft.text("TEMP: " + temperatura, 10, 30, st7789.BLACK)
-tft.text("UMID: " + umidade, 10, 60, st7789.BLACK)
+# tft.text("TEMP: " + temperatura, 10, 30, st7789.BLACK)
+# tft.text("UMID: " + umidade, 10, 60, st7789.BLACK)
 #aqui termino o que implementei
 
 
 tft.draw_icon("chat 2thermometer.mask",150,100,48,48,st7789.BLUE,st7789.ORANGE)
 #tft.draw_text_buffer("TESTE",155, 120,st7789.YELLOW)
 while True:
+
+    if time.ticks_diff(time.ticks_ms(), ultimo_dht) >= 2000:
+
+        sensor.measure()
+
+        temperatura = "{:.1f}".format(sensor.temperature())
+        umidade = "{:.1f}".format(sensor.humidity())
+
+        ultimo_dht = time.ticks_ms()
 
     tft.draw_icon(
         "727790MASK.mask",
@@ -54,16 +66,18 @@ while True:
         st7789.ORANGE
     )
  # Região superior
-    tft.text("HELLO", 5, 5, st7789.BLUE)
-    tft.text("WORLD!", 85, 5, st7789.GREEN)
-    tft.text("ESP32", 170, 5, st7789.RED)
+    # tft.text("HELLO", 5, 5, st7789.BLUE)
+    tft.text("WORLD!", 85, 5, st7789.GREEN,2)
+    tft.text("ESP32", 170, 5, st7789.RED,3)
 
-    tft.text("TESTE 1", 5, 30, st7789.YELLOW)
+    tft.text("TEMP: " + temperatura, 5, 30, st7789.YELLOW)
+    tft.text("UMID: " + umidade, 5, 45, st7789.YELLOW)
+    
     tft.text("DISPLAY", 100, 30, st7789.ORANGE)
     tft.text("MICRO", 185, 30, st7789.BLUE)
 
     # Região superior/intermediária
-    tft.text("HELLO WORLD", 5, 60, st7789.GREEN)
+    # tft.text("HELLO WORLD", 5, 60, st7789.GREEN)
     tft.text("SENSOR", 150, 60, st7789.RED)
 
     tft.text("TESTE 2", 5, 80, st7789.ORANGE)
@@ -102,16 +116,16 @@ while True:
         st7789.ORANGE
     )
  # Região superior
-    tft.text("HELLO", 5, 5, st7789.YELLOW)
-    tft.text("WORLD!", 85, 5, st7789.ORANGE)
-    tft.text("ESP32", 170, 5, st7789.GREEN)
+    # tft.text("HELLO", 5, 5, st7789.YELLOW)
+    tft.text("WORLD!", 85, 5, st7789.BLACK,2)
+    tft.text("ESP32", 170, 5, st7789.GREEN,3)
 
-    tft.text("TESTE 1", 5, 30, st7789.RED)
+    # tft.text("TESTE 1", 5, 30, st7789.RED)
     tft.text("DISPLAY", 100, 30, st7789.BLUE)
     tft.text("MICRO", 185, 30, st7789.YELLOW)
 
     # Região superior/intermediária
-    tft.text("HELLO WORLD", 5, 60, st7789.ORANGE)
+    # tft.text("HELLO WORLD", 5, 60, st7789.ORANGE)
     tft.text("SENSOR", 150, 60, st7789.GREEN)
 
     tft.text("TESTE 2", 5, 80, st7789.BLUE)

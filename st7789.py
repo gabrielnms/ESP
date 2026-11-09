@@ -103,6 +103,95 @@ FONT = {
 
 }
 
+# Estrutura de fontes: cada fonte informa seus próprios dados e dimensões.
+# A fonte 2 é a fonte 5x7 que já existia no driver.
+FONT_2 = {
+    "glyphs": FONT,
+    "width": 5,
+    "height": 7,
+    "line_height": 7,
+    "spacing": 1,
+    "layout": "columns",
+}
+
+# Cadastro central das fontes disponíveis.
+# A fonte 1 (Arial) será incluída depois da conversão dos seus caracteres.
+FONTS = {
+    2: FONT_2,
+}
+
+def get_font_data(font_id):
+    """Retorna os dados e as métricas da fonte solicitada."""
+    if font_id not in FONTS:
+        raise ValueError("Fonte nao cadastrada: {}".format(font_id))
+
+    return FONTS[font_id]
+
+
+def get_glyph_data(font_id, char):
+    """Retorna os dados normalizados de um caractere.
+
+    Formato antigo (fonte 5x7):
+        "A": [coluna0, coluna1, ...]
+
+    Formato para fontes futuras, inclusive proporcionais:
+        "A": {
+            "bitmap": [...],
+            "width": largura_em_pixels,
+            "height": altura_em_pixels,
+            "x_offset": deslocamento_horizontal_opcional,
+            "y_offset": deslocamento_vertical_opcional,
+            "advance": avanço_do_cursor_opcional,
+        }
+
+    A função não desenha nada. Apenas organiza os dados para que
+    o renderizador possa trabalhar com fontes de métricas diferentes.
+    """
+    font_data = get_font_data(font_id)
+    glyph = font_data["glyphs"].get(char)
+
+    if glyph is None:
+        return None
+
+    # Compatibilidade com a representação antiga: lista de colunas.
+    if isinstance(glyph, (list, tuple, bytearray)):
+        glyph_width = font_data["width"]
+        glyph_height = font_data["height"]
+        bitmap = glyph
+        x_offset = 0
+        y_offset = 0
+        advance = glyph_width + font_data.get("spacing", 0)
+
+    # Representação extensível: cada caractere informa suas métricas.
+    elif isinstance(glyph, dict):
+        bitmap = glyph["bitmap"]
+        glyph_width = glyph["width"]
+        glyph_height = glyph["height"]
+        x_offset = glyph.get("x_offset", 0)
+        y_offset = glyph.get("y_offset", 0)
+        advance = glyph.get(
+            "advance",
+            glyph_width + font_data.get("spacing", 0)
+        )
+
+    else:
+        raise ValueError("Formato de caractere invalido: {}".format(char))
+
+    if glyph_width < 0 or glyph_height < 0 or advance < 0:
+        raise ValueError("Metricas invalidas para o caractere: {}".format(char))
+
+    return {
+        "bitmap": bitmap,
+        "width": glyph_width,
+        "height": glyph_height,
+        "x_offset": x_offset,
+        "y_offset": y_offset,
+        "advance": advance,
+        "layout": font_data.get("layout", "columns"),
+        "line_height": font_data.get("line_height", font_data["height"]),
+    }
+
+
 class ST7789:
     def __init__(self, spi, width, height, reset, dc, cs):
         self.spi = spi
@@ -293,83 +382,168 @@ class ST7789:
         if rem:
             self.write_data(buf[:rem * 2])
 
-    def register_text_region(self, txt, x, y):
-        """Registra a área do texto antes de desenhar o conteúdo de fundo."""
-        width = len(txt) * 6
-        height = 7
+    def register_text_region(self, txt, x, y, scale=1):
+        """Registra somente a parte visível da região do texto."""
 
-        if width == 0:
+        if not isinstance(scale, int) or scale < 1:
+            raise ValueError("A escala deve ser um inteiro maior que zero")
+
+        full_width = len(txt) * 6 * scale
+        full_height = 7 * scale
+
+        if full_width == 0:
             return
 
         for region in self._text_regions:
-            if region['x'] == x and region['y'] == y and region['text'] == txt:
+            if (
+                region['origin_x'] == x and
+                region['origin_y'] == y and
+                region['text'] == txt and
+                region['scale'] == scale
+            ):
                 return
 
-        if x < 0 or y < 0 or x + width > self.width or y + height > self.height:
-            raise ValueError("Região de texto fora dos limites do display")
+        # Limites da região que realmente aparecem no display.
+        clip_x0 = max(0, x)
+        clip_y0 = max(0, y)
+        clip_x1 = min(self.width, x + full_width)
+        clip_y1 = min(self.height, y + full_height)
 
-        # Inicializa o fundo da frase com a última cor usada em fill().
-        # Desenhos posteriores nessa região ainda podem ser capturados.
-        background = bytearray(width * height * 2)
+        visible_width = max(0, clip_x1 - clip_x0)
+        visible_height = max(0, clip_y1 - clip_y0)
+
+        background = bytearray(visible_width * visible_height * 2)
+
         bg_hi = self._fill_color >> 8
         bg_lo = self._fill_color & 0xFF
+
         for i in range(0, len(background), 2):
             background[i] = bg_hi
             background[i + 1] = bg_lo
 
-        glyph_mask = bytearray(width * height)
+        glyph_mask = bytearray(visible_width * visible_height)
 
+        # Monta a máscara somente dos pixels que cabem na tela.
         for i, char in enumerate(txt):
             if char not in FONT:
                 continue
+
             bitmap = FONT[char]
-            char_x = i * 6
+            char_x = i * 6 * scale
+
             for col in range(5):
                 for row in range(7):
                     if bitmap[col] & (1 << row):
-                        glyph_mask[row * width + char_x + col] = 1
+
+                        for sx in range(scale):
+                            for sy in range(scale):
+
+                                px = char_x + col * scale + sx
+                                py = row * scale + sy
+
+                                screen_x = x + px
+                                screen_y = y + py
+
+                                if (
+                                    clip_x0 <= screen_x < clip_x1 and
+                                    clip_y0 <= screen_y < clip_y1
+                                ):
+                                    local_x = screen_x - clip_x0
+                                    local_y = screen_y - clip_y0
+
+                                    indice = local_y * visible_width + local_x
+                                    glyph_mask[indice] = 1
 
         self._text_regions.append({
             'text': txt,
-            'x': x,
-            'y': y,
-            'width': width,
-            'height': height,
+            'origin_x': x,
+            'origin_y': y,
+            'x': clip_x0,
+            'y': clip_y0,
+            'width': visible_width,
+            'height': visible_height,
+            'scale': scale,
             'background': background,
             'mask': glyph_mask
         })
 
-    def _find_text_region(self, txt, x, y):
+    def _find_text_region(self, txt, x, y, scale=1):
         for region in self._text_regions:
-            if region['text'] == txt and region['x'] == x and region['y'] == y:
+            if (
+                region['text'] == txt and
+                region['origin_x'] == x and
+                region['origin_y'] == y and
+                region['scale'] == scale
+            ):
                 return region
-        raise ValueError("Registre a região com register_text_region() antes de desenhar o fundo")
 
-    def text(self, txt, x, y, color):
+        raise ValueError("Região de texto não encontrada")
+
+    def text(self, txt, x, y, color, scale=1):
         if not any(
             region['text'] == txt and
-            region['x'] == x and
-            region['y'] == y
+            region['origin_x'] == x and
+            region['origin_y'] == y and
+            region['scale'] == scale
             for region in self._text_regions
         ):
-            self.register_text_region(txt, x, y)
+            self.register_text_region(txt, x, y, scale)
 
-        self.draw_text_buffer(txt, x, y, color)
+        self.draw_text_buffer(txt, x, y, color, scale)
 
-    def text_off(self, txt, x, y):
-        """Restaura os pixels de fundo guardados para a região do texto."""
-        region = self._find_text_region(txt, x, y)
+    def text_off(self, txt, x, y, scale=1):
+        """Restaura somente a parte visível do fundo do texto."""
+
+        region = self._find_text_region(txt, x, y, scale)
+
+        if region['width'] == 0 or region['height'] == 0:
+            return
+
         self._rendering_text = True
         try:
             self.set_window(
-                x, y,
-                x + region['width'] - 1,
-                y + region['height'] - 1
+                region['x'],
+                region['y'],
+                region['x'] + region['width'] - 1,
+                region['y'] + region['height'] - 1
             )
             self.write_data(region['background'])
         finally:
             self._rendering_text = False
-    
+
+    def draw_text_buffer(self, txt, x, y, color, scale=1):
+        region = self._find_text_region(txt, x, y, scale)
+
+        width = region['width']
+        height = region['height']
+
+        if width == 0 or height == 0:
+            return
+
+        buf = bytearray(region['background'])
+
+        fg_hi = color >> 8
+        fg_lo = color & 0xFF
+        glyph_mask = region['mask']
+
+        for indice in range(width * height):
+            if glyph_mask[indice]:
+                pixel_index = indice * 2
+                buf[pixel_index] = fg_hi
+                buf[pixel_index + 1] = fg_lo
+
+        self._rendering_text = True
+        try:
+            self.set_window(
+                region['x'],
+                region['y'],
+                region['x'] + width - 1,
+                region['y'] + height - 1
+            )
+            self.write_data(buf)
+        finally:
+            self._rendering_text = False
+      
     def pixel(self, x, y, color):
             
         self.set_window(x, y, x, y)
@@ -390,37 +564,6 @@ class ST7789:
                 if line & (1 << row):
                     self.pixel(x + col, y + row, color)
     
-    def draw_text_buffer(self, txt, x, y, color):
-        region = self._find_text_region(txt, x, y)
-        width = region['width']
-        height = region['height']
-
-        # Começa com os pixels reais do que foi desenhado atrás do texto.
-        buf = bytearray(region['background'])
-        fg_hi = color >> 8
-        fg_lo = color & 0xFF
-        glyph_mask = region['mask']
-
-        # Coloca a cor somente nos pixels pertencentes às letras.
-        for indice in range(width * height):
-            if glyph_mask[indice]:
-                pixel_index = indice * 2
-                buf[pixel_index] = fg_hi
-                buf[pixel_index + 1] = fg_lo
-
-        # A região completa é enviada em uma única janela/transmissão.
-        # A flag impede que o texto seja gravado sobre a cópia do fundo.
-        self._rendering_text = True
-        try:
-            self.set_window(
-                x, y,
-                x + width - 1,
-                y + height - 1
-            )
-            self.write_data(buf)
-        finally:
-            self._rendering_text = False
-
     def draw_rgb565(self, path, x, y, width, height):
         with open(path, "rb") as arquivo:
             self.set_window(
