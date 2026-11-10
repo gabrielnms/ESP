@@ -221,8 +221,8 @@ class ST7789:
             self.write_data(buf[:rem * 2])
 
     def text(self, txt, x, y, color):
-        for i, char in enumerate(txt):
-            self.draw_text_buffer(txt, x, y, color)
+        
+        self.draw_text_buffer(txt, x, y, color)
     
     def pixel(self, x, y, color):
             
@@ -286,47 +286,15 @@ class ST7789:
                         buf[pixel_index + 1] = fg_lo
 
         # Percorre cada linha da frase
-        for row in range(height):
+        self.set_window(
+            x,
+            y,
+            x + width - 1,
+            y + height - 1
+        )
 
-            col = 0
-
-            while col < width:
-
-                indice = row * width + col
-
-                # Ignora os pixels transparentes
-                if mascara[indice] == 0:
-                    col += 1
-                    continue
-
-                # Identifica o início de um trecho com letras
-                inicio = col
-
-                while col < width:
-
-                    indice = row * width + col
-
-                    if mascara[indice] == 0:
-                        break
-
-                    col += 1
-
-                fim = col
-
-                # Calcula os limites do trecho
-                inicio_buf = (row * width + inicio) * 2
-                fim_buf = (row * width + fim) * 2
-
-                # Define a janela somente para os pixels das letras
-                self.set_window(
-                    x + inicio,
-                    y + row,
-                    x + fim - 1,
-                    y + row
-                )
-
-                # Envia os pixels do trecho
-                self.write_data(buf[inicio_buf:fim_buf])
+        # Envia todos os pixels da frase em uma única transmissão
+        self.write_data(buf)
 
     def draw_rgb565(self, path, x, y, width, height):
         with open(path, "rb") as arquivo:

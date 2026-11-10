@@ -84,7 +84,7 @@ while True:
     tft.text("12345", 170, 80, st7789.YELLOW)
 
     # Região central
-    tft.text("TEMPERATURA", 80, 120, st7789.BLUE)
+    tft.text("TEMPERATURA", 80, 120, st7789.BLUE,font=2)
     tft.text("PRESSAO", 90, 120, st7789.GREEN)
 
     tft.text("HYDROGEN", 5, 140, st7789.RED)
@@ -132,7 +132,7 @@ while True:
     tft.text("12345", 170, 80, st7789.RED)
 
     # Região central
-    tft.text("TEMPERATURA", 80, 120, st7789.GREEN)
+    tft.text("TEMPERATURA", 80, 120, st7789.GREEN,font=2)
     tft.text("PRESSAO", 90, 120, st7789.WHITE)
 
     tft.text("HYDROGEN", 5, 140, st7789.ORANGE)
