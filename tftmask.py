@@ -1,8 +1,12 @@
-from machine import Pin, SPI
+from machine import Pin, SPI,I2C
 import st7789
 import time
 #teste para leitura do sensor feita com minha propria logica
 import dht
+from ds3231 import DS3231
+
+i2c = I2C(0, scl=Pin(22), sda=Pin(21))
+rtc = DS3231(i2c)
 
 sensor = dht.DHT11(Pin(15))  # GPIO 15 = pino S do módulo
 temperatura = "--.-"
@@ -10,23 +14,9 @@ umidade = "--.-"
 
 ultimo_dht = time.ticks_ms() - 2000
 
-spi = SPI(
-    2,
-    baudrate=40000000,
-    polarity=1,
-    phase=1,
-    sck=Pin(18),
-    mosi=Pin(23)
-)
+spi = SPI(2,baudrate=40000000,polarity=1,phase=1,sck=Pin(18),mosi=Pin(23))
 
-tft = st7789.ST7789(
-    spi,
-    240,
-    280,
-    reset=Pin(4),
-    dc=Pin(2),
-    cs=Pin(5)
-)
+tft = st7789.ST7789(spi,240,280,reset=Pin(4),dc=Pin(2),cs=Pin(5))
 
 tft.init()
 # Registra a região antes de desenhar o fundo
@@ -67,8 +57,12 @@ while True:
     )
  # Região superior
     # tft.text("HELLO", 5, 5, st7789.BLUE)
-    tft.text("WORLD!", 85, 5, st7789.GREEN,2)
-    tft.text("ESP32", 170, 5, st7789.RED,3)
+    a, m, d, dow, h, mi, s = rtc.datetime()
+    hora = "{:02d}:{:02d}:{:02d}".format(h, mi, s)
+    data = "{:02d}/{:02d}/{}".format(d, m, a)
+
+    tft.text(hora, 50, 5, st7789.GREEN,2)
+    tft.text(data, 170, 5, st7789.RED,2)
 
     tft.text("TEMP: " + temperatura, 5, 30, st7789.YELLOW)
     tft.text("UMID: " + umidade, 5, 45, st7789.YELLOW)
@@ -117,8 +111,8 @@ while True:
     )
  # Região superior
     # tft.text("HELLO", 5, 5, st7789.YELLOW)
-    tft.text("WORLD!", 85, 5, st7789.BLACK,2)
-    tft.text("ESP32", 170, 5, st7789.GREEN,3)
+    tft.text(hora, 50, 5, st7789.BLACK,2)
+    tft.text(data, 170, 5, st7789.GREEN,2)
 
     # tft.text("TESTE 1", 5, 30, st7789.RED)
     tft.text("DISPLAY", 100, 30, st7789.BLUE)
