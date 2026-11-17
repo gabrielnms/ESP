@@ -91,13 +91,13 @@ while True:
     tft.text("GOOD DAY", 5, 190, st7789.GREEN)
     tft.text("MOTOR", 165, 190, st7789.RED)
 
-    tft.text("DISPLAY OK", 5, 210, st7789.ORANGE)
+    tft.text("Arial Rounded", 5, 210, st7789.ORANGE,font=3)
     tft.text("ESP32 OK", 145, 210, st7789.YELLOW)
 
-    tft.text("FINAL TEST", 5, 235, st7789.BLUE)
+    tft.text("Fonte 5x7", 5, 235, st7789.BLUE,font=2)  
     tft.text("123456", 165, 235, st7789.GREEN)
 
-    tft.text("HELLO!", 5, 260, st7789.RED)
+    tft.text("Arial Regular!", 5, 260, st7789.RED,font=1)
     tft.text("WORLD!", 170, 260, st7789.ORANGE)
     time.sleep(0.5)
 
@@ -139,12 +139,12 @@ while True:
     tft.text("GOOD DAY", 5, 190, st7789.YELLOW)
     tft.text("MOTOR", 165, 190, st7789.BLUE)
 
-    tft.text("DISPLAY OK", 5, 210, st7789.RED)
+    tft.text("Arial Rounded", 5, 210, st7789.YELLOW,font=3)
     tft.text("ESP32 OK", 145, 210, st7789.ORANGE)
 
-    tft.text("FINAL TEST", 5, 235, st7789.GREEN)
+    tft.text("Fonte 5x7", 5, 235, st7789.BLACK,font=2)  
     tft.text("123456", 165, 235, st7789.YELLOW)
 
-    tft.text("HELLO!", 5, 260, st7789.BLUE)
+    tft.text("Arial Regular!", 5, 260, st7789.BLUE,font=1)
     tft.text("WORLD!", 170, 260, st7789.RED)
     time.sleep(0.5)
