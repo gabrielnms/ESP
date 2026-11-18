@@ -4,24 +4,17 @@ import time
 import dht
 from ds3231 import DS3231
 
-# ----------------------------------------------------------------------
-# TFT DE TESTE - BASEADO NO PROGRAMA ORIGINAL ENVIADO PELO USUARIO
-# Mantem pinos, sensores, RTC, dimensoes, icones, posicoes, frases,
-# fontes, cores, duas fases e pausas de 0,5 s.
-# Acrescenta somente medicao de tempo por etapa e por ciclo.
-# ----------------------------------------------------------------------
-
 # I2C: RTC DS3231
 i2c = I2C(0, scl=Pin(22), sda=Pin(21))
 rtc = DS3231(i2c)
 
 # Sensor DHT11
-sensor = dht.DHT11(Pin(15))
+sensor = dht.DHT11(Pin(15))  # GPIO 15 = pino S do modulo
 temperatura = "--.-"
 umidade = "--.-"
 ultimo_dht = time.ticks_ms() - 2000
 
-# SPI2 - ST7789 240 x 280
+# SPI: display ST7789 240x280
 spi = SPI(
     2,
     baudrate=40000000,
@@ -40,69 +33,51 @@ tft = st7789.ST7789(
     cs=Pin(5)
 )
 
-# Inicializacao e tempos fixos, medidos fora do ciclo.
-t0 = time.ticks_us()
 tft.init()
-init_us = time.ticks_diff(time.ticks_us(), t0)
-
-t0 = time.ticks_us()
-tft.fill(st7789.ORANGE)
-fill_us = time.ticks_diff(time.ticks_us(), t0)
+tft.fill(st7789.RED)
 
 # Icone fixo: desenhado uma vez.
-# None usa automaticamente o fundo estabelecido por fill().
-t0 = time.ticks_us()
 tft.draw_icon(
     "chat 2thermometer.mask",
     150, 100,
     48, 48,
     st7789.BLUE,
-    None
 )
-icone_fixo_us = time.ticks_diff(time.ticks_us(), t0)
-
-print("TFT ORIGINAL - MEDICAO POR ETAPA")
-print("INIT={} ms | FILL={} ms | ICONE_FIXO={} ms".format(
-    init_us // 1000, fill_us // 1000, icone_fixo_us // 1000
-))
-print("O fundo e preenchido uma unica vez; nao pisca por comando do programa.")
-
-ciclo = 0
 
 while True:
-    ciclo += 1
-    ciclo_inicio = time.ticks_us()
+    # Instrumentacao: mede cada etapa sem alterar os intervalos originais.
+    loop_start = time.ticks_ms()
+    dht_time_ms = 0
+    rtc_time_ms = 0
 
     # Atualiza o DHT11 a cada 2 segundos.
-    dht_us = 0
     if time.ticks_diff(time.ticks_ms(), ultimo_dht) >= 2000:
-        t0 = time.ticks_us()
+        dht_start = time.ticks_ms()
         sensor.measure()
         temperatura = "{:.1f}".format(sensor.temperature())
         umidade = "{:.1f}".format(sensor.humidity())
         ultimo_dht = time.ticks_ms()
-        dht_us = time.ticks_diff(time.ticks_us(), t0)
+        dht_time_ms = time.ticks_diff(ultimo_dht, dht_start)
 
     # Primeira fase do icone.
-    t0 = time.ticks_us()
+    icon1_start = time.ticks_ms()
     tft.draw_icon(
         "727790MASK.mask",
         90, 100,
         48, 48,
         st7789.GREEN,
-        None
-    )
-    icone1_us = time.ticks_diff(time.ticks_us(), t0)
+                )
+    icon1_ms = time.ticks_diff(time.ticks_ms(), icon1_start)
 
-    # RTC e formatacao de hora/data.
-    t0 = time.ticks_us()
+    rtc_start = time.ticks_ms()
     a, m, d, dow, h, mi, s = rtc.datetime()
     hora = "{:02d}:{:02d}:{:02d}".format(h, mi, s)
     data = "{:02d}/{:02d}/{}".format(d, m, a)
-    rtc_us = time.ticks_diff(time.ticks_us(), t0)
+    rtc_time_ms = time.ticks_diff(time.ticks_ms(), rtc_start)
 
-    # PRIMEIRA FASE: todas as frases originais, com as cores originais.
-    t0 = time.ticks_us()
+    # As chamadas text() sao agrupadas. Os pixels so sao enviados ao display
+    # quando o bloco with termina.
+    frame1_start = time.ticks_ms()
     with tft.text_frame():
         tft.text(hora, 50, 5, st7789.GREEN, 2)
         tft.text(data, 170, 5, st7789.RED, 2)
@@ -137,24 +112,22 @@ while True:
 
         tft.text("Arial Regular!", 5, 260, st7789.RED, font=1)
         tft.text("WORLD!", 170, 260, st7789.ORANGE)
-    texto1_us = time.ticks_diff(time.ticks_us(), t0)
+    frame1_ms = time.ticks_diff(time.ticks_ms(), frame1_start)
 
-    # Mantem a pausa original entre as duas fases.
     time.sleep(0.5)
 
     # Segunda fase: o mesmo icone muda de verde para preto.
-    t0 = time.ticks_us()
+    icon2_start = time.ticks_ms()
     tft.draw_icon(
         "727790MASK.mask",
         90, 100,
         48, 48,
         st7789.BLACK,
-        None
     )
-    icone2_us = time.ticks_diff(time.ticks_us(), t0)
+    icon2_ms = time.ticks_diff(time.ticks_ms(), icon2_start)
 
-    # TEMP e UMID nao sao chamados nesta fase; permanecem no display.
-    t0 = time.ticks_us()
+    # TEMP e UMID nao sao chamados nesta fase; seus ultimos estados permanecem.
+    frame2_start = time.ticks_ms()
     with tft.text_frame():
         tft.text(hora, 50, 5, st7789.BLACK, 2)
         tft.text(data, 170, 5, st7789.GREEN, 2)
@@ -186,27 +159,15 @@ while True:
 
         tft.text("Arial Regular!", 5, 260, st7789.BLUE, font=1)
         tft.text("WORLD!", 170, 260, st7789.RED)
-    texto2_us = time.ticks_diff(time.ticks_us(), t0)
+    frame2_ms = time.ticks_diff(time.ticks_ms(), frame2_start)
 
-    # Mantem a pausa original antes de iniciar o proximo ciclo.
     time.sleep(0.5)
-
-    ciclo_us = time.ticks_diff(time.ticks_us(), ciclo_inicio)
-    processamento_us = dht_us + rtc_us + icone1_us + texto1_us + icone2_us + texto2_us
-    esperas_us = 1000000
-    outros_us = ciclo_us - processamento_us - esperas_us
-
-    print(
-        "CICLO={} | DHT={} | RTC={} | ICON1={} | TEXTO1={} | "
-        "ICON2={} | TEXTO2={} | PROCESSAMENTO={} | TOTAL={} ms".format(
-            ciclo,
-            dht_us // 1000,
-            rtc_us // 1000,
-            icone1_us // 1000,
-            texto1_us // 1000,
-            icone2_us // 1000,
-            texto2_us // 1000,
-            processamento_us // 1000,
-            ciclo_us // 1000
-        )
+    loop_ms = time.ticks_diff(time.ticks_ms(), loop_start)
+    processamento_ms = (
+        dht_time_ms + rtc_time_ms + icon1_ms + frame1_ms +
+        icon2_ms + frame2_ms
     )
+    print("DHT={} RTC={} ICON1={} TEXTO1={} ICON2={} TEXTO2={} PROCESSAMENTO={} CICLO={}".format(
+        dht_time_ms, rtc_time_ms, icon1_ms, frame1_ms,
+        icon2_ms, frame2_ms, processamento_ms, loop_ms
+    ))
