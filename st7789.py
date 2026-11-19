@@ -3,6 +3,83 @@ import micropython
 import time
 from array import array
 from font_bitmap import FONT_1, FONT_3
+#Codigo otimizado pelo GEMINI
+
+# ==============================================================================
+# GUIA RAPIDO (HELP) - MODULO st7789
+# ==============================================================================
+# Constantes de cores (RGB565) acessiveis via st7789.<COR>:
+#   st7789.BLACK   | st7789.WHITE  | st7789.RED    | st7789.GREEN
+#   st7789.BLUE    | st7789.ORANGE | st7789.YELLOW
+#
+# Fontes disponiveis no parametro font=<id>:
+#   font=1 -> FONT_1 (fonte bitmap do font_bitmap.py, layout por linhas)
+#   font=2 -> FONT_2 (fonte 5x7 interna do driver, layout por colunas)
+#   font=3 -> FONT_3 (fonte bitmap do font_bitmap.py, layout por linhas)
+#
+# ------------------------------------------------------------------------------
+# 1. INICIALIZACAO DO DISPLAY
+# ------------------------------------------------------------------------------
+# tft = st7789.ST7789(spi, width, height, reset, dc, cs)
+#   - spi    : objeto machine.SPI configurado (ex: SPI(2, baudrate=60000000, ...))
+#   - width  : largura logica da tela em pixels (ex: 240)
+#   - height : altura logica da tela em pixels (ex: 280)
+#   - reset  : objeto machine.Pin de reset (ex: Pin(4))
+#   - dc     : objeto machine.Pin data/command (ex: Pin(2))
+#   - cs     : objeto machine.Pin chip select (ex: Pin(5))
+#
+# tft.init()
+#   - Executa o reset de hardware e envia os comandos iniciais do controlador ST7789.
+#
+# tft.reset_display()
+#   - Aciona apenas o pulso fisico no pino de reset do display.
+#
+# ------------------------------------------------------------------------------
+# 2. PREENCHIMENTO E PIXELS
+# ------------------------------------------------------------------------------
+# tft.fill(color)
+#   - Preenche a tela inteira com uma cor (ex: tft.fill(st7789.RED)).
+#   - Define essa cor como fundo padrao e limpa o historico grafico anterior.
+#
+# tft.fill_rect(x, y, w, h, color)
+#   - Desenha um retangulo solido a partir de (x, y) com largura w e altura h.
+#
+# tft.pixel(x, y, color)
+#   - Desenha um unico pixel na coordenada (x, y) com a cor informada.
+#
+# ------------------------------------------------------------------------------
+# 3. TEXTOS E QUADROS DE TEXTO
+# ------------------------------------------------------------------------------
+# tft.text(txt, x, y, color, scale=1, font=1)
+#   - Escreve a string txt na posicao (x, y) com a cor color.
+#   - scale : multiplicador de tamanho inteiro (>= 1; padrao 1).
+#   - font  : id da fonte (1, 2 ou 3; padrao 1).
+#   - Se houver desenho/icone no historico atras do texto, recompoe o fundo sem
+#     deixar bloco solido; se mudar de cor a cada ciclo, gera efeito de piscar.
+#
+# with tft.text_frame():
+#   - Agrupa varias chamadas tft.text(...) e envia os quadros ao final do bloco.
+#
+# tft.text_off(txt, x, y, scale=1, font=1)
+#   - Oculta uma regiao de texto ja registrada e recompoe o fundo/sobreposicoes.
+#
+# tft.draw_char(x, y, char, color)
+#   - Desenha um caractere unico usando a fonte interna 5x7 (FONT).
+#
+# ------------------------------------------------------------------------------
+# 4. ICONES COM MASCARA E IMAGENS RAW
+# ------------------------------------------------------------------------------
+# tft.draw_icon(mask_path, x, y, width, height, color_objeto, color_fundo=None)
+#   - mask_path    : caminho do arquivo binario .mask gerado pelo conversor de imagem.
+#   - x, y         : posicao superior esquerda do icone na tela (ex: 90, 100).
+#   - width, height: dimensoes do icone em pixels (ex: 48, 48).
+#   - color_objeto : cor principal aplicada ao icone (ex: st7789.GREEN).
+#   - color_fundo  : cor de fundo opcional; se omitido (None) ou usar outra cor para que o icone tenho um fudo diferente.
+#
+# tft.draw_rgb565(path, x, y, width, height)
+#   - Le um arquivo binario bruto em formato RGB565 e envia em blocos para (x, y)
+#     com dimensoes width x height.
+# ==============================================================================
 
 # Driver ST7789 - V6.2 (Viper completo + draw_icon com fundo opcional)
 _SWRESET = const(0x01)
@@ -349,39 +426,36 @@ class ST7789:
         self._history_unavailable = unknown
 
     def _capture_draw_history(self, data):
-        pending = self._history_pending
-        if pending is None:
-            return
+            pending = self._history_pending
+            if pending is None:
+                return
 
-        count = len(data)
-        received_before = pending['received']
-        pending['received'] += count
+            count = len(data)
+            received_before = pending['received']
+            pending['received'] += count
 
-        if not pending['skip']:
-            expected = pending['expected']
-            stored = pending['data']
-
-            if pending['reuse']:
-                if data is not stored:
-                    stored[received_before:received_before + count] = data
-            elif stored is None:
-                if received_before == 0 and count == expected:
-                    pending['data'] = data
-                elif received_before == 0:
-                    pending['data'] = bytearray(data)
-                else:
-                    pending['data'].extend(data)
-            else:
-                stored.extend(data)
-
-        if pending['received'] == pending['expected']:
             if not pending['skip']:
-                self._store_draw_history(pending['rect'], pending['data'])
-            self._history_pending = None
-        elif pending['received'] > pending['expected']:
-            if pending['rect'] not in self._history_unavailable:
-                self._history_unavailable.append(pending['rect'])
-            self._history_pending = None
+                expected = pending['expected']
+                stored = pending['data']
+
+                if stored is None:
+                    if received_before == 0 and count == expected:
+                        pending['data'] = data
+                    elif received_before == 0:
+                        pending['data'] = bytearray(data)
+                    else:
+                        pending['data'].extend(data)
+                else:
+                    stored.extend(data)
+
+            if pending['received'] == pending['expected']:
+                if not pending['skip']:
+                    self._store_draw_history(pending['rect'], pending['data'])
+                self._history_pending = None
+            elif pending['received'] > pending['expected']:
+                if pending['rect'] not in self._history_unavailable:
+                    self._history_unavailable.append(pending['rect'])
+                self._history_pending = None
 
     def reset_display(self):
         self.reset(1)

@@ -3,7 +3,7 @@ import st7789
 import time
 import dht
 from ds3231 import DS3231
-
+# Codigo Otimizado pelo GEMINI
 # I2C: RTC DS3231
 i2c = I2C(0, scl=Pin(22), sda=Pin(21))
 rtc = DS3231(i2c)
