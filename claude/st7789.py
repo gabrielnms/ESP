@@ -3,6 +3,174 @@ import time
 from font_bitmap import FONT_1, FONT_3
 
 # Driver ST7789 - V6 (composicao com framebuf: frases e icones atualizados em uma unica janela SPI)
+
+# =============================================================================
+# DRIVER ST7789 - GUIA DE USO         display 240 x 280, ESP32, MicroPython
+# =============================================================================
+#
+# REQUISITOS
+#   - MicroPython 1.21 ou mais recente no ESP32 (o driver usa o modulo
+#     framebuf, que ja vem no firmware). Para ver a sua versao, no REPL:
+#         import sys; print(sys.version)
+#   - Gravar no ESP32, na mesma pasta do seu programa (main.py):
+#         st7789.py          este driver
+#         font_bitmap.py     fontes de texto (Arial e Arial Rounded)
+#                            -> gerado por: [converter_fonte.py]
+#         *.mask             seus icones (um arquivo por icone)
+#                            -> gerados por: [converter2.1.py]
+#
+# COMO COMECAR
+#   from machine import Pin, SPI
+#   import st7789
+#
+#   spi = SPI(2, baudrate=40000000, polarity=1, phase=1, sck=Pin(18), mosi=Pin(23))
+#   tft = st7789.ST7789(spi, 240, 280, reset=Pin(4), dc=Pin(2), cs=Pin(5))
+#   tft.init()                      # liga o display (chamar uma vez)
+#   tft.fill(st7789.ORANGE)         # pinta a tela de laranja
+#
+#   Os pinos acima (SCK 18, MOSI 23, RESET 4, DC 2, CS 5) sao do exemplo:
+#   ajuste para a ligacao do seu display.
+#
+# COORDENADAS
+#   x = coluna (0 a 239), da esquerda para a direita.
+#   y = linha  (0 a 279), de cima para baixo.
+#   (0, 0) e o canto superior esquerdo. A posicao informada em cada funcao e
+#   sempre o canto superior esquerdo do que sera desenhado.
+#
+# CORES
+#   Prontas: st7789.BLACK  st7789.WHITE  st7789.RED     st7789.GREEN
+#            st7789.BLUE   st7789.ORANGE st7789.YELLOW
+#   Cor propria (RGB565), com r, g, b de 0 a 255:
+#       cor = ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3)
+#
+# FONTES (parametro font= do text)
+#   font=1  Arial (padrao)      font=2  5x7 (pixelada)      font=3  Arial Rounded
+#
+# TEXTO FICA SEMPRE POR CIMA
+#   Frases ficam por cima de icones, imagens e retangulos, sem precisar de
+#   fundo proprio, e continuam visiveis quando o que esta atras e redesenhado.
+#
+# -----------------------------------------------------------------------------
+# tft.init()
+#   Liga e configura o display. Chamar uma unica vez, logo depois de criar o tft.
+#
+# -----------------------------------------------------------------------------
+# tft.fill(cor)
+#   Pinta a tela inteira com 'cor' e APAGA tudo que existia (textos, icones,
+#   retangulos). Depois dele, desenhe o que quiser de novo.
+#   Exemplo: tft.fill(st7789.BLACK)
+#
+# -----------------------------------------------------------------------------
+# tft.fill_rect(x, y, largura, altura, cor)
+#   Desenha um retangulo preenchido.
+#     x, y      posicao do canto superior esquerdo
+#     largura   tamanho na horizontal, em pixels
+#     altura    tamanho na vertical, em pixels
+#     cor       cor do retangulo
+#   Exemplo: tft.fill_rect(10, 230, 60, 20, st7789.WHITE)
+#
+# -----------------------------------------------------------------------------
+# tft.text(frase, x, y, cor, scale=1, font=1)
+#   Escreve uma frase. Aparecem so as letras, sem fundo.
+#     frase   texto a escrever (pode ser variavel: "TEMP: " + temperatura)
+#     x, y    posicao do canto superior esquerdo da frase
+#     cor     cor das letras
+#     scale   (opcional) tamanho: 1 normal, 2 dobro, 3 triplo...
+#     font    (opcional) 1, 2 ou 3 (veja FONTES)
+#   Exemplos:
+#     tft.text("DISPLAY", 100, 30, st7789.ORANGE)
+#     tft.text("00:00:07", 50, 5, st7789.GREEN, 2)             # tamanho dobrado
+#     tft.text("Arial Rounded", 5, 210, st7789.ORANGE, font=3)
+#
+#   REGRAS
+#   - Chamar text() de novo na mesma posicao (mesmos x, y, scale e font)
+#     SUBSTITUI a frase. O que sobrar da frase antiga e apagado sozinho
+#     (ex.: "TEMP 100" -> "TEMP 9").
+#   - PISCAR: chame text() de novo na mesma posicao com outra cor. A frase
+#     troca de cor inteira, de uma vez:
+#         tft.text("TEMP ALTA!", 80, 160, st7789.YELLOW)
+#         time.sleep_ms(400)
+#         tft.text("TEMP ALTA!", 80, 160, st7789.RED)
+#   - Se frase e cor forem iguais aos da chamada anterior, nada e enviado ao
+#     display. Pode chamar a cada ciclo do programa sem gastar tempo.
+#   - Se duas frases se sobrepoem, a ultima escrita fica por cima.
+#   - O que passar da borda da tela e cortado (nao da erro).
+#
+# -----------------------------------------------------------------------------
+# tft.text_off(frase, x, y, scale=1, font=1)
+#   Apaga a frase e mostra de volta o que havia atras dela.
+#   Use os MESMOS x, y, scale e font do text().
+#   Exemplo: tft.text_off("TEMP ALTA!", 80, 160)
+#   Da erro (ValueError) se nunca houve texto naquela posicao.
+#
+# -----------------------------------------------------------------------------
+# with tft.text_frame():  ...varias chamadas tft.text(...)...
+#   Agrupa varios text() e so envia tudo ao display quando o bloco termina.
+#   Bom para atualizar muitas frases de uma vez (hora, data, leituras...).
+#   Exemplo:
+#     with tft.text_frame():
+#         tft.text(hora, 50, 5, st7789.GREEN, 2)
+#         tft.text("TEMP: " + temperatura, 5, 30, st7789.YELLOW)
+#         tft.text("UMID: " + umidade, 5, 45, st7789.YELLOW)
+#
+# -----------------------------------------------------------------------------
+# tft.draw_icon(arquivo_mask, x, y, largura, altura, cor_icone, cor_fundo)
+#   Desenha um icone a partir de um arquivo .mask.
+#     arquivo_mask  nome do arquivo .mask gravado no ESP32, entre aspas
+#     x, y          posicao do canto superior esquerdo do icone
+#     largura       largura do icone, em pixels
+#     altura        altura do icone, em pixels
+#     cor_icone     cor do desenho do icone
+#     cor_fundo     (opcional) cor atras do icone. Normalmente nao precisa:
+#                   o driver usa a cor que ja esta atras (do fill ou do
+#                   retangulo). So informe se atras do icone houver mais de
+#                   uma cor (outro icone ou imagem); senao da ValueError.
+#   Exemplo: tft.draw_icon("termometro.mask", 90, 100, 48, 48, st7789.GREEN)
+#
+#   FORMATO DO ARQUIVO .mask: 1 byte por pixel, sem cabecalho, linha por
+#   linha, de cima para baixo. 0 = so fundo, 255 = cor cheia do icone, valores
+#   intermediarios = borda suave. Tamanho do arquivo = largura x altura bytes
+#   (um icone 48x48 tem 2304 bytes). Gerado por: converter2.1.py
+#   largura e altura devem ser as da imagem convertida. Se forem maiores, da
+#   erro "Arquivo de mascara incompleto"; se forem menores, o icone sai
+#   distorcido.
+#
+#   MUDAR A COR / PISCAR: chame de novo com os mesmos x, y, largura e altura
+#   e outra cor. O icone troca de cor de uma vez, e textos que estavam por
+#   cima dele continuam la:
+#         tft.draw_icon("termometro.mask", 90, 100, 48, 48, st7789.GREEN)
+#         tft.draw_icon("termometro.mask", 90, 100, 48, 48, st7789.BLACK)
+#
+#   LIMITE: ate 4096 pixels (ex.: 64x64) o texto pode ficar por cima do icone.
+#   Icones maiores sao desenhados em partes e NAO aceitam texto por cima
+#   (da MemoryError) ate o proximo fill().
+#
+# -----------------------------------------------------------------------------
+# tft.draw_rgb565(arquivo, x, y, largura, altura)
+#   Desenha uma imagem colorida pronta (arquivo RGB565).
+#     arquivo   nome do arquivo gravado no ESP32, entre aspas
+#     x, y      posicao do canto superior esquerdo
+#     largura, altura   tamanho da imagem em pixels (iguais aos do arquivo)
+#   FORMATO DO ARQUIVO: 2 bytes por pixel, sem cabecalho, linha por linha,
+#   de cima para baixo, com o byte mais significativo primeiro (a ordem em
+#   que o display recebe). Gerado por: [digite aqui o nome do programa
+#   conversor de imagem para RGB565]
+#   Mesmo limite do icone: ate 4096 pixels aceita texto por cima.
+#   Exemplo: tft.draw_rgb565("logo.rgb565", 170, 220, 30, 20)
+#
+# -----------------------------------------------------------------------------
+# FUNCOES DE TESTE (desenham direto na tela; o que desenham nao e preservado
+# atras de textos nem apagado por outras funcoes)
+#   tft.pixel(x, y, cor)          acende um unico pixel
+#   tft.draw_char(x, y, "A", cor) desenha uma letra 5x7 pixel a pixel (lento)
+#
+# OBSERVACAO SOBRE O DISPLAY
+#   O driver usa y_offset = 20, valor deste modelo de 240x280. Se for usar
+#   outro display e a imagem sair deslocada, ajuste: tft.y_offset = valor
+#
+# As demais funcoes do arquivo sao de uso interno do driver.
+# =============================================================================
+
 # Comandos básicos
 _SWRESET = const(0x01)
 _SLPOUT  = const(0x11)
